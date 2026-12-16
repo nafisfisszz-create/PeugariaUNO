@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,8 +33,8 @@ jobs:
           from pathlib import Path
           p = Path("src/main/java/studio/peugaria/uno/resourcepack/ResourcePackManager.java")
           s = p.read_text()
-          old_import = "import net.kyori.adventure.text.Component;\n"
-          new_import = old_import + "import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;\n"
+          old_import = "import net.kyori.adventure.text.Component;\\n"
+          new_import = old_import + "import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;\\n"
           old_call = "player.addResourcePack(PACK_ID, url, hash, prompt, force);"
           new_call = "player.addResourcePack(PACK_ID, url, hash, prompt == null ? null : PlainTextComponentSerializer.plainText().serialize(prompt), force);"
           if old_call not in s:
@@ -59,9 +59,9 @@ jobs:
         working-directory: project
         run: ./gradlew clean build --no-daemon
 
-      - name: Upload plugin JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: PeugariaUNO-JAR
-          path: project/build/libs/PeugariaUNO-*.jar
-          if-no-files-found: error
+      - name: Publish JAR to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view build-latest >/dev/null 2>&1 || gh release create build-latest --title "Peugaria UNO - Latest Build" --notes "Latest automatically built Peugaria UNO plugin JAR."
+          gh release upload build-latest project/build/libs/PeugariaUNO-*.jar --clobber
