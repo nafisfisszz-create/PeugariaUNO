@@ -1,0 +1,50 @@
+name: Build PeugariaUNO from uploaded ZIP
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'PeugariaUNO-GitHub-Ready.zip'
+      - '.github/workflows/build-uploaded-zip.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project source
+        run: |
+          mkdir -p project
+          unzip -q PeugariaUNO-GitHub-Ready.zip -d project
+          test -f project/build.gradle.kts
+          test -f project/gradlew
+          test -d project/src/main/java
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Run UNO engine self-test
+        working-directory: project
+        run: |
+          chmod +x gradlew
+          ./gradlew coreSelfTest --no-daemon
+
+      - name: Build plugin JAR
+        working-directory: project
+        run: ./gradlew clean build --no-daemon
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeugariaUNO-JAR
+          path: project/build/libs/PeugariaUNO-*.jar
+          if-no-files-found: error
