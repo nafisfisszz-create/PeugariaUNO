@@ -26,6 +26,23 @@ jobs:
           test -f project/gradlew
           test -d project/src/main/java
 
+      - name: Fix Paper resource-pack prompt API
+        working-directory: project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/main/java/studio/peugaria/uno/resourcepack/ResourcePackManager.java")
+          s = p.read_text()
+          old_import = "import net.kyori.adventure.text.Component;\n"
+          new_import = old_import + "import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;\n"
+          old_call = "player.addResourcePack(PACK_ID, url, hash, prompt, force);"
+          new_call = "player.addResourcePack(PACK_ID, url, hash, prompt == null ? null : PlainTextComponentSerializer.plainText().serialize(prompt), force);"
+          if old_call not in s:
+              raise SystemExit("Expected resource-pack API call was not found; refusing unsafe patch.")
+          s = s.replace(old_import, new_import, 1).replace(old_call, new_call, 1)
+          p.write_text(s)
+          PY
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
